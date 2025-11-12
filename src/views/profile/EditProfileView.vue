@@ -1,37 +1,53 @@
 <script setup lang="ts">
-import { reactive } from 'vue'
+import { reactive, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { profileService } from '@/services/profile.service'
 import VProfileForm from '@/components/profile/ProfileForm.vue'
 import type { UserProfileRequest } from '@/interfaces/profile.interface'
 import { toast } from 'vue-sonner'
+import { useUserProfileStore } from '@/stores/profile/profile.store'
 
 const route = useRoute()
 const router = useRouter()
+const userProfileStore = useUserProfileStore()
 
 const id = route.params.id as string
-const existing = profileService.getProfile(id)
-
-if (!existing) {
-    router.replace('/profiles')
-}
 
 const profileModel = reactive<UserProfileRequest>({
-    name: existing?.name || '',
-    nickname: existing?.nickname || '',
-    email: existing?.email || '',
-    phoneNumber: existing?.phoneNumber || '',
-    bio: existing?.bio || '',
-    birthdate: existing?.birthdate ? new
-        Date(existing.birthdate).toISOString().substring(0,10) : '',
-    gender: existing?.gender || '',
-    location: existing?.location || '',
-    hobbies: existing?.hobbies ? [...existing.hobbies] : [],
-    interests: existing?.interests ? [...existing.interests] : []
+    name: '',
+    nickname: '',
+    email: '',
+    phoneNumber: '',
+    bio: '',
+    birthdate: '',
+    gender: '',
+    location: '',
+    hobbies: [],
+    interests: []
+})
+
+onMounted(async () => {
+    const existing = await userProfileStore.getProfileById(id)
+    if (!existing) {
+        router.replace('/profiles')
+        return
+    }
+
+    profileModel.name = existing.name || ''
+    profileModel.nickname = existing.nickname || ''
+    profileModel.email = existing.email || ''
+    profileModel.phoneNumber = existing.phoneNumber || ''
+    profileModel.bio = existing.bio || ''
+    profileModel.birthdate = existing.birthdate ? new Date(existing.birthdate).toISOString().substring(0,10) : ''
+    profileModel.gender = existing.gender || ''
+    profileModel.location = existing.location || ''
+    profileModel.hobbies = existing.hobbies ? [...existing.hobbies] : []
+    profileModel.interests = existing.interests ? [...existing.interests] : []
 })
 
 const updateProfile = async (bodyRequest: UserProfileRequest) => {
-    if (await profileService.updateProfile(id, bodyRequest)) {
+    const payload = { ...bodyRequest, id }
+    const updated = await userProfileStore.updateProfile(payload as any)
+    if (updated) {
         toast.success('Profile updated successfully')
     } else {
         toast.error('Failed to update profile')

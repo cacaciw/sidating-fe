@@ -1,18 +1,27 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { postService } from '@/services/post.service'
+import { usePostStore } from '@/stores/post/post.store'
 import VButton from '@/components/common/VButton.vue'
 import VPostCard from '@/components/post/VPostCard.vue'
 import VPostFilterDropdown from '@/components/post/VPostFilterDropdown.vue'
 import type { Post } from '@/interfaces/post.interface'
+import { isAdmin } from '@/lib/rbac'
 
 const router = useRouter()
+const postStore = usePostStore()
 const posts = ref<Post[]>([])
 const sortOrder = ref('desc')
 
-const fetchPosts = () => {
-  posts.value = postService.sortPosts(sortOrder.value)
+const fetchPosts = async () => {
+  // For User role: No filter based on user profile (show all posts)
+  // For Admin role: Show all posts (default behavior)
+  await postStore.fetchPosts()
+  posts.value = postStore.posts.sort((a, b) => {
+    return sortOrder.value === 'asc' 
+      ? a.createdAt.getTime() - b.createdAt.getTime() 
+      : b.createdAt.getTime() - a.createdAt.getTime()
+  })
 }
 
 const handleSort = (value: string) => {
@@ -35,7 +44,7 @@ onMounted(fetchPosts)
             @click="router.push('/posts/add')"
             class="bg-pink-600 hover:bg-pink-700 text-white"
           >
-            Create New Post
+            Buat Post Baru
           </VButton>
         </div>
       </div>
@@ -53,13 +62,13 @@ onMounted(fetchPosts)
         v-else
         class="flex flex-col items-center justify-center bg-white rounded-lg p-8 text-center"
       >
-        <h3 class="text-xl font-semibold mb-2">No Posts Yet</h3>
-        <p class="text-gray-600 mb-4">Be the first one to create a post!</p>
+        <h3 class="text-xl font-semibold mb-2">Belum Ada Post</h3>
+        <p class="text-gray-600 mb-4">Jadilah yang pertama membuat post!</p>
         <VButton
           @click="router.push('/posts/add')"
           class="bg-pink-600 hover:bg-pink-700 text-white"
         >
-          Create New Post
+          Buat Post Baru
         </VButton>
       </div>
     </div>

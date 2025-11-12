@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { reactive } from 'vue'
+import { useRouter } from 'vue-router'
 import VInput from '@/components/common/VInput.vue'
 import VTextArea from '@/components/common/VTextArea.vue'
 import VButton from '@/components/common/VButton.vue'
 import type { PropType } from 'vue'
 import type { PostRequest } from '@/interfaces/post.interface'
+
+const router = useRouter()
 
 const props = defineProps({
   action: {
@@ -22,7 +25,6 @@ const props = defineProps({
 })
 
 const formData = reactive<PostRequest>({
-  userId: props.initialData.userId || '',
   imageUrl: props.initialData.imageUrl || '',
   caption: props.initialData.caption || ''
 })
@@ -34,14 +36,6 @@ const handleSubmit = async () => {
 
 <template>
   <form @submit.prevent="handleSubmit" class="flex flex-col gap-4">
-    <VInput
-      v-model="formData.userId"
-      id="userId"
-      name="userId"
-      label="User ID"
-      required
-    />
-
     <VInput
       v-model="formData.imageUrl"
       id="imageUrl"
@@ -59,8 +53,15 @@ const handleSubmit = async () => {
     />
 
     <div class="flex justify-end gap-2">
+      <VButton 
+        type="button"
+        @click="router.back()"
+        class="bg-slate-600 hover:bg-slate-700 text-white"
+      >
+        Kembali
+      </VButton>
       <VButton type="submit" class="bg-pink-600 hover:bg-pink-700 text-white">
-        {{ isEdit ? 'Update' : 'Create' }} Post
+        {{ isEdit ? 'Update' : 'Simpan' }}
       </VButton>
     </div>
   </form>

@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ref, watch, defineProps } from 'vue'
-import { postService } from '@/services/post.service'
+import { ref, watch, computed } from 'vue'
+import { usePostStore } from '@/stores/post/post.store'
 import VButton from '@/components/common/VButton.vue'
 import { toast } from 'vue-sonner'
+import { getCurrentUser, canLikePost } from '@/lib/rbac'
 
 const props = defineProps<{ 
   id: string; 
@@ -10,6 +11,10 @@ const props = defineProps<{
   initialCount: number; 
   liked?: boolean 
 }>()
+
+const postStore = usePostStore()
+const currentUser = computed(() => getCurrentUser())
+const canLike = computed(() => canLikePost() && currentUser.value !== null)
 
 const likeCount = ref(props.initialCount)
 const isLiked = ref(!!props.liked)
@@ -25,25 +30,40 @@ watch(() => props.liked, (newLiked) => {
 })
 
 const toggleLike = async () => {
+  if (!canLike.value || !currentUser.value) {
+    toast.error('You must be logged in to like posts')
+    return
+  }
+
   try {
-    const ok = postService.likePost(props.id, props.userId)
+    // For User role: Only can like with their own ID
+    // For Admin role: Can like any post
+    const userId = currentUser.value.id
+    const ok = await postStore.likePost(props.id, userId)
+    
     if (ok) {
-      isLiked.value = !isLiked.value
-      likeCount.value = isLiked.value ? likeCount.value + 1 : Math.max(0, likeCount.value - 1)
-      toast.success(isLiked.value ? 'Liked!' : 'Unliked')
+      // Refresh the post to get updated like count
+      const updatedPost = await postStore.getPostById(props.id)
+      if (updatedPost) {
+        likeCount.value = updatedPost.likes?.length || 0
+        isLiked.value = updatedPost.likes?.includes(userId) || false
+        toast.success(isLiked.value ? 'Liked!' : 'Unliked')
+      }
     } else {
       toast.error('Failed to toggle like')
     }
   } catch (error) {
+    console.error('Error toggling like:', error)
     toast.error('An error occurred while toggling like')
   }
 }
 </script>
 
 <template>
-  <VButton @click="toggleLike" class="bg-pink-600 hover:bg-pink-700 text-white">
-    <span v-if="isLiked">💖</span>
+  <VButton @click="toggleLike" class="bg-pink-600 hover:bg-pink-700 text-white flex items-center gap-2">
+    <span v-if="isLiked">❤️</span>
     <span v-else>🤍</span>
-    <span class="ml-2">{{ likeCount }}</span>
+    <span>Like Post</span>
+    <span v-if="likeCount > 0">({{ likeCount }})</span>
   </VButton>
 </template>

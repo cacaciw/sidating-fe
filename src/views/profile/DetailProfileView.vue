@@ -1,27 +1,53 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, watch, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { profileService } from '@/services/profile.service'
 import { format } from 'date-fns'
 import VButton from '@/components/common/VButton.vue'
 import type { UserProfile } from '@/interfaces/profile.interface'
+import { useUserProfileStore } from '@/stores/profile/profile.store'
+import { isAdmin } from '@/lib/rbac'
+import { useAuthStore } from '@/stores/auth/auth.store'
 
 const route = useRoute()
 const router = useRouter()
+const authStore = useAuthStore()
 
-const { id: profileId } = route.params as { id: string }
+const profileId = computed(() => route.params.id as string)
 
 const profile = ref<undefined | UserProfile>(undefined)
+const userProfileStore = useUserProfileStore()
 
-const getProfile = async () => {
-  profile.value = await profileService.getProfile(profileId as string)
+const fetchProfile = async (id: string) => {
+  const result = await userProfileStore.getProfileById(id)
+  profile.value = result ?? undefined
+  if (!profile.value) {
+    // Redirect to appropriate page based on user role
+    if (isAdmin()) {
+      router.replace('/profiles')
+    } else {
+      router.replace('/')
+    }
+  }
 }
 
-onMounted(async () => {
-  await getProfile()
-  if (!profile.value) {
-    router.replace('/profiles')
+// Watch for route parameter changes (when navigating to different profile)
+watch(() => route.params.id, (newId) => {
+  if (newId) {
+    fetchProfile(newId as string)
   }
+}, { immediate: false })
+
+// Watch for authStore user changes (when user logs in/out)
+watch(() => authStore.user?.id, (newUserId) => {
+  // If current profileId doesn't match new userId and we're on "My Profile" route
+  // Re-fetch the profile to ensure we show the correct user's profile
+  if (newUserId && profileId.value === newUserId) {
+    fetchProfile(newUserId)
+  }
+})
+
+onMounted(async () => {
+  await fetchProfile(profileId.value)
 })
 </script>
 
