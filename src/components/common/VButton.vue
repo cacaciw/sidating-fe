@@ -1,5 +1,9 @@
+<script setup lang="ts">
+defineEmits(['click'])
+</script>
+
 <template>
-  <button class="v-button">
+  <button class="v-button" @click="$emit('click', $event)">
     <slot></slot>
   </button>
 </template>

@@ -1,43 +1,48 @@
 <script setup lang="ts">
-import { ref, onMounted, reactive } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { postService } from '@/services/post.service'
+import { usePostStore } from '@/stores/post/post.store'
 import type { Post, PostRequest } from '@/interfaces/post.interface'
 import VPostForm from '@/components/post/VPostForm.vue'
 import { toast } from 'vue-sonner'
+import { canEditPost } from '@/lib/rbac'
 
 const route = useRoute()
 const router = useRouter()
+const postStore = usePostStore()
 const post = ref<Post | null>(null)
 
 const id = route.params.id as string
-const existing = postService.getPost(id)
 
-if (!existing) {
+const fetchPost = async () => {
+  const fetchedPost = await postStore.getPostById(id)
+  if (!fetchedPost) {
+    toast.error('Post not found')
     router.replace('/posts')
-    throw new Error('Post not found')
+    return
+  }
+  
+  // Check authorization: User can only edit their own posts
+  if (!canEditPost(fetchedPost.userId)) {
+    toast.error('You are not authorized to edit this post')
+    router.replace('/posts')
+    return
+  }
+  
+  post.value = fetchedPost
 }
-
-post.value = existing
-
-const postModel = reactive<PostRequest>({
-    id: existing.id,
-    userId: existing.userId,
-    imageUrl: existing.imageUrl,
-    caption: existing.caption,
-    createdAt: existing.createdAt,
-    likes: [...existing.likes]
-})
 
 const updatePost = async (bodyRequest: PostRequest) => {
-    if (await postService.updatePost(id, bodyRequest)) {
-        toast.success('Post updated successfully')
-    } else {
-        toast.error('Failed to update profile')
-    }
-
+  const result = await postStore.updatePost(id, bodyRequest)
+  if (result) {
+    toast.success('Post updated successfully')
     router.push('/posts')
+  } else {
+    toast.error('Failed to update post')
+  }
 }
+
+onMounted(fetchPost)
 </script>
 
 <template>
