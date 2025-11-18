@@ -7,6 +7,7 @@ import type { Post } from '@/interfaces/post.interface'
 import { toast } from 'vue-sonner'
 import VLikeButton from '@/components/post/VLikeButton.vue'
 import VDeletePostButton from '@/components/post/VDeletePostButton.vue'
+import ReplySection from '@/components/reply/ReplySection.vue'
 import { canEditPost, canDeletePost, getCurrentUser } from '@/lib/rbac'
 
 const route = useRoute()
@@ -17,6 +18,7 @@ const currentUser = computed(() => getCurrentUser())
 
 const canEdit = computed(() => post.value && canEditPost(post.value.userId))
 const canDelete = computed(() => post.value && canDeletePost(post.value.userId))
+const postId = computed(() => route.params.id as string)
 
 const fetchPost = async () => {
   const postId = route.params.id as string
@@ -105,6 +107,11 @@ onMounted(fetchPost)
           :initial-count="post.likes?.length || 0" 
           :liked="post.likes?.includes(currentUser?.id || '')" 
         />
+      </div>
+
+      <!-- Reply Section -->
+      <div class="mt-8 pt-8 border-t border-gray-200">
+        <ReplySection :postId="postId" />
       </div>
     </div>
   </main>
